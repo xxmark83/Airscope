@@ -4,6 +4,7 @@ const paths = {
   star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/>',
   pin:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 4h3m2 0h3m-8 3h3"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="m9 3-1 3-3 .5L3 10l2 2-1 3 2.5 2.5 3-.5 2 3h3l1-3 3-.5L21 13l-2-2 1-3-2.5-2.5-3 .5-2-3z"/>',
   globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   activity:'<path d="M2 12h5l3-7 4 14 3-7h5"/>',

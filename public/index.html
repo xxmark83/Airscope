@@ -20,6 +20,7 @@
         <button data-tab="flights" class="nav-button active"><span data-icon="map"></span><span>Letová mapa</span></button>
         <button data-tab="favorites" class="nav-button"><span data-icon="star"></span><span>Obľúbené</span></button>
         <button data-tab="airports" class="nav-button"><span data-icon="pin"></span><span>Letiská</span></button>
+        <button id="open-schedule" class="nav-button" type="button" aria-haspopup="dialog"><span data-icon="calendar"></span><span>Plánované lety</span></button>
       </nav>
       <div class="header-right">
         <span class="utc" title="Svetový koordinovaný čas"><span data-icon="clock"></span><span id="clock">--:-- UTC</span></span>
@@ -135,6 +136,27 @@
     </section>
     <footer><span>AeroScope <span class="footer-divider">·</span> Európska letová mapa</span><span><span data-icon="database"></span> Zdroj živých polôh <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a> <span class="footer-divider">·</span> <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a></span></footer>
   </main>
+  <dialog id="schedule-dialog" aria-labelledby="schedule-title">
+    <div class="schedule-heading">
+      <div class="heading-icon" data-icon="calendar"></div>
+      <div><h2 id="schedule-title">Plánované lety</h2><p>Vyhľadaj let podľa čísla a miestneho dátumu odletu.</p></div>
+      <form method="dialog"><button class="icon-button" aria-label="Zavrieť plánované lety"><span data-icon="x"></span></button></form>
+    </div>
+    <form id="schedule-form">
+      <label for="schedule-flight">Číslo letu<input id="schedule-flight" placeholder="Napr. UX9164" maxlength="12" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <label for="schedule-date">Dátum odletu<input id="schedule-date" type="date" required></label>
+      <button type="submit" class="primary" id="schedule-search"><span data-icon="search"></span> Hľadať</button>
+    </form>
+    <div class="schedule-shortcuts" aria-label="Rýchly výber dátumu">
+      <button class="text-button" type="button" data-day="0">Dnes</button>
+      <button class="text-button" type="button" data-day="1">Zajtra</button>
+      <button class="text-button" type="button" data-day="2">O 2 dni</button>
+      <button class="text-button" type="button" id="schedule-example">Ukážka UX9164</button>
+    </div>
+    <p id="schedule-notice" class="schedule-notice" role="status" hidden></p>
+    <div id="schedule-results"></div>
+    <a id="schedule-external" class="text-button schedule-external" target="_blank" rel="noopener" hidden>Pozrieť rozpis na Flightradar24</a>
+  </dialog>
   <dialog id="settings-dialog">
     <form method="dialog">
       <div class="popover-heading"><h2>Nastavenia</h2><button class="icon-button" aria-label="Zavrieť nastavenia"><span data-icon="x"></span></button></div>

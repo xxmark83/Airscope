@@ -1,6 +1,7 @@
 import { airports,demoFlights,icon } from './data.js';
 import { FlightMap } from './map.js';
 import { drawHistoryChart } from './history-chart.js';
+import './schedule.js';
 import { demoAirportFlights, distanceKm, nearbyFlights, radarLabels, radarRadii } from './airport-radar.js';
 
 const $=id=>document.getElementById(id);
@@ -860,7 +861,7 @@ document.addEventListener('click',event=>{
   if(!event.target.closest('#filter-menu,#filter-button'))closePopover('filter-menu','filter-button');
 });
 document.addEventListener('keydown',event=>{
-  if(event.key==='/'&&!event.target.matches('input, textarea, select')&&!$('settings-dialog').open){
+  if(event.key==='/'&&!event.target.matches('input, textarea, select')&&!document.querySelector('dialog[open]')){
     event.preventDefault();
     $('search').focus();
   }

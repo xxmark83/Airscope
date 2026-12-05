@@ -2,6 +2,10 @@
 
 Slovenská webová aplikácia na sledovanie letovej prevádzky nad Európou. Obsahuje interaktívnu mapu, vyhľadávanie, filtre, detaily lietadiel, letiská a obľúbené lety.
 
+## Plánované lety
+
+V časti **Plánované lety** zadaj číslo letu a miestny dátum odletu. Na skutočné výsledky nastav v prostredí servera tajnú premennú `AERODATABOX_API_KEY` pre priamy prístup alebo `AERODATABOX_RAPIDAPI_KEY` pre predplatné cez RapidAPI. Zdroj aj plán musia povoľovať vyhľadávanie podľa dátumu. Ukážka UX9164 používa ilustračné časy a typ lietadla.
+
 ## Moje okolie
 
 Ak v prehliadači povolíš polohu, AeroScope po otvorení načíta živé lietadlá a zoradí ich podľa vzdialenosti. V paneli **Moje okolie** si môžeš zvoliť dosah 25, 50 alebo 120 km. Appka si výber zapamätá. Približnú oblasť si môžeš zobraziť aj tlačidlom **Moje okolie**. Automatické načítanie sa dá vypnúť v nastaveniach. Presná poloha sa neukladá a požiadavka na dáta používa zaokrúhlené súradnice.

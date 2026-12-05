@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lookupSchedule } from './schedule.mjs';
 
 const run = promisify(execFile);
 const root = fileURLToPath(new URL('./public/',import.meta.url));
@@ -91,6 +92,10 @@ http.createServer(async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
   if(req.method!=='GET')return json(res,405,{error:'Nepodporovaná metóda.'});
   if(url.pathname==='/api/flights')return live(url,res);
+  if(url.pathname==='/api/schedule'){
+    const result=await lookupSchedule(url,process.env);
+    return json(res,result.status,result.data);
+  }
   const path = url.pathname==='/' ? 'index.html' : url.pathname.slice(1);
   if(!/^[a-zA-Z0-9._-]+$/.test(path)||!mime[extname(path)])return json(res,404,{error:'Stránka sa nenašla.'});
   try{
