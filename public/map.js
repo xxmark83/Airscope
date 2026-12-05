@@ -111,7 +111,7 @@ export class FlightMap{
       ctx.restore();
     }
 
-    if(this.radar)this.drawRadar(p);
+    if(this.area)this.drawArea(p);
     const gridStep=view.zoom>9?1:view.zoom>4?2:5;
     const [xmin,ymax]=this.inverse(0,0),[xmax,ymin]=this.inverse(width,height);
     ctx.beginPath();
@@ -181,22 +181,23 @@ export class FlightMap{
     this.updateScale();
   }
 
-  drawRadar(p){
-    const {ctx,radar:{airport,radius}}=this;
+  drawArea(p){
+    const {ctx,area:{center,radius,nearby}}=this;
+    const color=nearby?(this.theme==='light'?'#2d6fc6':'#70b3ff'):p.selected;
     ctx.save();
     ctx.beginPath();
     for(let i=0;i<72;i++){
-      const {lon,lat}=pointAtDistance(airport,radius,i*Math.PI/36);
+      const {lon,lat}=pointAtDistance(center,radius,i*Math.PI/36);
       const [x,y]=this.project(lon,lat);
       if(i)ctx.lineTo(x,y);
       else ctx.moveTo(x,y);
     }
     ctx.closePath();
-    ctx.fillStyle=p.selected;
-    ctx.globalAlpha=.12;
+    ctx.fillStyle=color;
+    ctx.globalAlpha=nearby?.08:.12;
     ctx.fill();
     ctx.globalAlpha=.7;
-    ctx.strokeStyle=p.selected;
+    ctx.strokeStyle=color;
     ctx.lineWidth=1.5;
     ctx.setLineDash([6,5]);
     ctx.stroke();

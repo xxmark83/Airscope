@@ -97,6 +97,12 @@
             <label>Min. výška <select id="altitude"><option value="0">Bez limitu</option><option value="10000">10 000 ft</option><option value="20000">20 000 ft</option><option value="30000">30 000 ft</option></select></label>
             <label>Zoradiť podľa <select id="sort"><option value="default">Predvolené</option><option value="altitude">Výška</option><option value="speed">Rýchlosť</option><option value="name">Volací znak</option></select></label>
           </div>
+          <div class="nearby-range" id="nearby-range" role="group" aria-labelledby="nearby-range-label" hidden>
+            <span id="nearby-range-label">Dosah</span>
+            <button type="button" data-nearby-radius="25" aria-pressed="false">25 km</button>
+            <button type="button" data-nearby-radius="50" aria-pressed="false">50 km</button>
+            <button type="button" data-nearby-radius="120" aria-pressed="true">120 km</button>
+          </div>
           <div class="tabs" id="flight-tabs" aria-label="Stav lietadla">
             <button class="tab active" data-status="all">Všetky <span id="flight-count">0</span></button>
             <button class="tab" data-status="air">Vo vzduchu</button>

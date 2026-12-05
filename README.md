@@ -4,7 +4,7 @@ Slovenská webová aplikácia na sledovanie letovej prevádzky nad Európou. Obs
 
 ## Moje okolie
 
-Ak v prehliadači povolíš polohu, AeroScope po otvorení načíta živé lietadlá do 120 km a zoradí ich podľa vzdialenosti. Približnú oblasť si môžeš zobraziť aj tlačidlom **Moje okolie**. Automatické načítanie sa dá vypnúť v nastaveniach. Presná poloha sa neukladá a požiadavka na dáta používa zaokrúhlené súradnice.
+Ak v prehliadači povolíš polohu, AeroScope po otvorení načíta živé lietadlá a zoradí ich podľa vzdialenosti. V paneli **Moje okolie** si môžeš zvoliť dosah 25, 50 alebo 120 km. Appka si výber zapamätá. Približnú oblasť si môžeš zobraziť aj tlačidlom **Moje okolie**. Automatické načítanie sa dá vypnúť v nastaveniach. Presná poloha sa neukladá a požiadavka na dáta používa zaokrúhlené súradnice.
 
 ## Sledovanie lietadla
 
