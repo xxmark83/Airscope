@@ -6,6 +6,10 @@ Slovenská webová aplikácia na sledovanie letovej prevádzky nad Európou. Obs
 
 V detaile letu vyber **Sledovať lietadlo**. Mapa sa centruje na lietadlo a grafy výšky a rýchlosti pribúdajú s každou novou polohou. Pri výpadku signálu sa zobrazí posledná známa poloha. Živé údaje sa obnovujú približne každé tri minúty. Sledovanie sa dá vyskúšať aj v demo režime.
 
+## Letiskový radar
+
+V časti **Letiská** vyber letisko a otvor **Živá prevádzka v okolí** alebo spusti ukážku radaru. Dosah sa dá meniť od 10 do 100 km. Filtre používajú pozemný stav a vertikálnu rýchlosť hlásenú v ADS-B. Letiská si môžeš pripnúť v prehliadači. Časy príletov, odletov, meškania a brány vyžadujú samostatný zdroj letiskových údajov.
+
 ## Spustenie
 
 Potrebuješ Node.js 20 alebo novší a `curl`.

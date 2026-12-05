@@ -222,3 +222,23 @@ dialog .icon-button{width:32px;min-width:32px;height:32px}
 .history-chart canvas{display:block;width:100%;height:37px;margin-top:3px}
 .history-times{display:flex;justify-content:space-between;gap:7px;margin-top:2px}
 @media(max-width:745px){.tracking-map{left:10px;bottom:52px}}
+.airport-radar-controls{margin:0 -16px;padding:0 16px 10px;border-bottom:1px solid var(--line)}
+.airport-radar-options{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.airport-radar-options label{display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--muted);font-size:11px;font-weight:700}
+.airport-radar-options select{padding:5px;border:1px solid var(--line);border-radius:7px;background:#f8f9fc;color:var(--text);font-size:11px}
+.airport-radar-options .icon-button{width:30px;min-width:30px;height:30px}
+.airport-radar-options svg{width:14px;height:14px}
+.radar-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.radar-tabs button{min-height:44px;background:#f5f7fb;border:1px solid var(--line);border-radius:7px;padding:4px 2px;color:#53617c;font-size:10px;font-weight:800;white-space:nowrap}
+.radar-tabs button:hover,.radar-tabs button[aria-pressed=true]{background:var(--tint);border-color:#d6ceff;color:var(--purple-dark)}
+.radar-tabs span{display:block;color:var(--text);font-size:12px;margin-top:3px}
+.radar-note{color:var(--muted);font-size:10px;line-height:1.55;margin:7px 0 0}
+.pinned-airports{padding:6px 6px 10px;margin-bottom:5px;border-bottom:1px solid var(--line)}
+.pinned-airports strong{display:block;color:var(--muted);font-size:10px;margin-bottom:6px}
+.pinned-airports>div{display:flex;gap:5px;flex-wrap:wrap}
+.pinned-airports button{display:inline-flex;align-items:center;gap:4px;border-radius:7px;border:1px solid #e4ddff;background:var(--tint);color:var(--purple-dark);padding:5px 7px;font-size:11px;font-weight:800}
+.pinned-airports button:hover{background:#e5ddff}
+.pinned-airports svg{width:12px;height:12px}
+.airport-actions{display:grid;justify-items:start;gap:10px}
+.row[data-phase-type=climb] .row-icon{background:#e8f9f3;color:#08735e}
+.row[data-phase-type=descent] .row-icon{background:#fff1df;color:#8f5318}

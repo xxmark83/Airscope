@@ -1,6 +1,6 @@
-const CACHE = 'aeroscope-shell-v2';
+const CACHE = 'aeroscope-shell-v3';
 const SHELL = [
-  '/', '/app.js', '/data.js', '/map.js', '/history-chart.js', '/style.css', '/europe.json',
+  '/', '/app.js', '/data.js', '/map.js', '/history-chart.js', '/airport-radar.js', '/style.css', '/europe.json',
   '/font.woff2', '/font-ext.woff2', '/favicon.svg', '/manifest.webmanifest',
   '/icon-192.png', '/icon-512.png', '/icon-maskable.png'
 ];

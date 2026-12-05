@@ -47,6 +47,7 @@
             <span data-icon="globe"></span>
             <select id="region" aria-label="Vybrať oblasť">
               <option value="europe">Európa</option><option value="central">Stredná Európa</option><option value="slovakia">Slovensko</option><option value="west">Západná Európa</option><option value="north">Severná Európa</option><option value="south">Južná Európa</option>
+              <option value="radar" id="radar-region-option" hidden></option>
             </select>
             <span data-icon="chevronDown"></span>
           </div>
@@ -98,6 +99,22 @@
             <button class="tab active" data-status="all">Všetky <span id="flight-count">0</span></button>
             <button class="tab" data-status="air">Vo vzduchu</button>
             <button class="tab" data-status="ground">Na zemi</button>
+          </div>
+          <div class="airport-radar-controls" id="airport-radar-controls" hidden>
+            <div class="airport-radar-options">
+              <button type="button" class="back" id="radar-back"><span data-icon="arrowLeft"></span> Letiská</button>
+              <label>Dosah <select id="radar-radius" aria-label="Dosah letiskového radaru">
+                <option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option>
+              </select></label>
+              <button type="button" class="icon-button" id="radar-pin" aria-label="Pripnúť letisko" title="Pripnúť letisko"><span data-icon="star"></span></button>
+            </div>
+            <div class="radar-tabs" aria-label="Pohyb lietadiel">
+              <button type="button" data-phase="all">Všetky <span>0</span></button>
+              <button type="button" data-phase="ground">Na zemi <span>0</span></button>
+              <button type="button" data-phase="climb">Stúpajú <span>0</span></button>
+              <button type="button" data-phase="descent">Klesajú <span>0</span></button>
+            </div>
+            <p class="radar-note" id="radar-note"></p>
           </div>
         </div>
         <div class="list" id="list"></div>

@@ -1,4 +1,5 @@
 import { airports,cities,countries,seas,regions } from './data.js';
+import { pointAtDistance } from './airport-radar.js';
 
 const plane=new Path2D('M0 -9 C1.2 -9 1.65 -7 1.65 -5 L1.65 -2.2 7.7 2.4 7.7 4 1.65 2.1 1.65 5.5 4 7.1 4 8.5 0 7.7 -4 8.5 -4 7.1 -1.65 5.5 -1.65 2.1 -7.7 4 -7.7 2.4 -1.65 -2.2 -1.65 -5 C-1.65 -7 -1.2 -9 0 -9Z');
 const palettes={
@@ -70,6 +71,13 @@ export class FlightMap{
     const [lon,lat,zoom]=regions[region]||regions.europe;
     this.move(lon,lat,zoom);
   }
+  fitAirport(airport,radius){
+    const degrees=radius/111.2;
+    const scale=this.pixels/this.view.zoom;
+    const width=degrees*.82/Math.cos(airport.lat*Math.PI/180);
+    const zoom=this.width&&this.height?Math.min(this.width*.36/width,this.height*.36/degrees)/scale:8;
+    this.move(airport.lon,airport.lat,Math.max(2.4,zoom),false);
+  }
   zoom(multiplier,x=this.width/2,y=this.height/2){
     const [lon,lat]=this.inverse(x,y);
     const before=this.view.zoom,next=clamp(before*multiplier,.68,22);
@@ -103,6 +111,7 @@ export class FlightMap{
       ctx.restore();
     }
 
+    if(this.radar)this.drawRadar(p);
     const gridStep=view.zoom>9?1:view.zoom>4?2:5;
     const [xmin,ymax]=this.inverse(0,0),[xmax,ymin]=this.inverse(width,height);
     ctx.beginPath();
@@ -169,6 +178,28 @@ export class FlightMap{
       this.drawPlane(selected,x,y,p,true);
     }
     this.updateScale();
+  }
+
+  drawRadar(p){
+    const {ctx,radar:{airport,radius}}=this;
+    ctx.save();
+    ctx.beginPath();
+    for(let i=0;i<72;i++){
+      const {lon,lat}=pointAtDistance(airport,radius,i*Math.PI/36);
+      const [x,y]=this.project(lon,lat);
+      if(i)ctx.lineTo(x,y);
+      else ctx.moveTo(x,y);
+    }
+    ctx.closePath();
+    ctx.fillStyle=p.selected;
+    ctx.globalAlpha=.12;
+    ctx.fill();
+    ctx.globalAlpha=.7;
+    ctx.strokeStyle=p.selected;
+    ctx.lineWidth=1.5;
+    ctx.setLineDash([6,5]);
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawLabels(p){
