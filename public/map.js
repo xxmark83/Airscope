@@ -71,12 +71,12 @@ export class FlightMap{
     const [lon,lat,zoom]=regions[region]||regions.europe;
     this.move(lon,lat,zoom);
   }
-  fitAirport(airport,radius){
+  fitArea(center,radius){
     const degrees=radius/111.2;
     const scale=this.pixels/this.view.zoom;
-    const width=degrees*.82/Math.cos(airport.lat*Math.PI/180);
+    const width=degrees*.82/Math.cos(center.lat*Math.PI/180);
     const zoom=this.width&&this.height?Math.min(this.width*.36/width,this.height*.36/degrees)/scale:8;
-    this.move(airport.lon,airport.lat,Math.max(2.4,zoom),false);
+    this.move(center.lon,center.lat,Math.max(2.4,zoom),false);
   }
   zoom(multiplier,x=this.width/2,y=this.height/2){
     const [lon,lat]=this.inverse(x,y);
@@ -140,6 +140,7 @@ export class FlightMap{
     }
 
     this.points=[];
+    this.drawUserLocation();
     const selected=this.trackedFlight||this.flights.find(flight=>flight.id===this.selected);
     if(selected&&this.layers.tracks)this.drawTrack(selected,p);
     if(this.layers.airports||this.selectedAirport){
@@ -198,6 +199,26 @@ export class FlightMap{
     ctx.strokeStyle=p.selected;
     ctx.lineWidth=1.5;
     ctx.setLineDash([6,5]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawUserLocation(){
+    const point=this.userLocation;
+    if(!point||!this.visible(point.lon,point.lat))return;
+    const {ctx}=this;
+    const [x,y]=this.project(point.lon,point.lat);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x,y,11,0,Math.PI*2);
+    ctx.fillStyle='#459cff4d';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x,y,5,0,Math.PI*2);
+    ctx.fillStyle='#2488f3';
+    ctx.strokeStyle='#fff';
+    ctx.lineWidth=1.5;
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
   }

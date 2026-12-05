@@ -242,3 +242,12 @@ dialog .icon-button{width:32px;min-width:32px;height:32px}
 .airport-actions{display:grid;justify-items:start;gap:10px}
 .row[data-phase-type=climb] .row-icon{background:#e8f9f3;color:#08735e}
 .row[data-phase-type=descent] .row-icon{background:#fff1df;color:#8f5318}
+.secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#5544ce;font-size:12px;font-weight:800;white-space:nowrap}
+.secondary:hover,.secondary[aria-pressed=true]{background:var(--tint);border-color:#d6ceff}
+.secondary svg{width:15px;height:15px}
+#nearby-legend i{background:#459cff}
+#auto-location{width:16px;height:16px;accent-color:var(--purple)}
+@media(max-width:745px){
+  .headline-actions{flex-wrap:wrap;gap:7px}
+  .nearby-button{min-height:37px;padding:0 8px;font-size:11px}
+}

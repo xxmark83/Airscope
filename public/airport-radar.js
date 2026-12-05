@@ -13,7 +13,7 @@ export function pointAtDistance(center,distance,bearing){
   return {lat:endLat/radians,lon:endLon/radians};
 }
 
-function distanceKm(a,b){
+export function distanceKm(a,b){
   const dLat=(a.lat-b.lat)*radians,dLon=(a.lon-b.lon)*radians;
   const hav=Math.sin(dLat/2)**2+Math.cos(a.lat*radians)*Math.cos(b.lat*radians)*Math.sin(dLon/2)**2;
   return 2*EARTH_KM*Math.asin(Math.sqrt(Math.min(1,hav)));

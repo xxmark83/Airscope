@@ -36,6 +36,7 @@
       </div>
       <div class="headline-actions">
         <span id="mode" class="status-pill"><i></i><span>Demo režim</span></span>
+        <button id="nearby" class="secondary nearby-button" type="button" aria-pressed="false"><span data-icon="navigate"></span><span>Moje okolie</span></button>
         <button id="live" class="primary"><span data-icon="activity"></span><span>Zapnúť živé dáta</span></button>
       </div>
     </section>
@@ -48,6 +49,7 @@
             <select id="region" aria-label="Vybrať oblasť">
               <option value="europe">Európa</option><option value="central">Stredná Európa</option><option value="slovakia">Slovensko</option><option value="west">Západná Európa</option><option value="north">Severná Európa</option><option value="south">Južná Európa</option>
               <option value="radar" id="radar-region-option" hidden></option>
+              <option value="nearby" id="nearby-region-option" hidden>Moje okolie</option>
             </select>
             <span data-icon="chevronDown"></span>
           </div>
@@ -69,13 +71,13 @@
           </div>
           <button class="map-button" id="reset-map" aria-label="Centrovať Európu" title="Centrovať Európu"><span data-icon="locate"></span></button>
         </div>
-        <div id="map-notice" class="map-notice" hidden></div>
+        <div id="map-notice" class="map-notice" role="status" hidden></div>
         <div id="tracking-map" class="tracking-map" hidden>
           <button type="button" id="tracking-open"><span data-icon="locate"></span><span id="tracking-label"></span></button>
           <button type="button" id="tracking-stop" aria-label="Zastaviť sledovanie na mape" title="Zastaviť sledovanie"><span data-icon="x"></span></button>
         </div>
         <div class="map-bottom">
-          <div class="map-legend"><span><i></i> Vo vzduchu</span><span><i></i> Na zemi</span><span><i></i> Vybraný let</span></div>
+          <div class="map-legend"><span><i></i> Vo vzduchu</span><span><i></i> Na zemi</span><span><i></i> Vybraný let</span><span id="nearby-legend" hidden><i></i> Moja poloha</span></div>
           <div class="map-attribution"><div id="scale"></div><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a></div>
         </div>
       </section>
@@ -132,6 +134,7 @@
       <div class="popover-heading"><h2>Nastavenia</h2><button class="icon-button" aria-label="Zavrieť nastavenia"><span data-icon="x"></span></button></div>
       <label>Jednotky <select id="units"><option value="aviation">Letecké (ft, kt)</option><option value="metric">Metrické (m, km/h)</option></select></label>
       <label>Mapa <select id="theme"><option value="dark">Tmavá</option><option value="light">Svetlá</option></select></label>
+      <label for="auto-location">Načítať moje okolie pri otvorení <input id="auto-location" type="checkbox" checked></label>
       <div id="install-section" class="install-section">
         <button id="install" class="primary" type="button" hidden>Inštalovať AeroScope</button>
         <p id="install-help">Na iPhone v Safari vyber Zdieľať → Pridať na plochu. V Chrome alebo Edge použi voľbu inštalácie v ponuke prehliadača.</p>

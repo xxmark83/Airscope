@@ -1,7 +1,7 @@
 import { airports,demoFlights,icon } from './data.js';
 import { FlightMap } from './map.js';
 import { drawHistoryChart } from './history-chart.js';
-import { demoAirportFlights, nearbyFlights, radarLabels, radarRadii } from './airport-radar.js';
+import { demoAirportFlights, distanceKm, nearbyFlights, radarLabels, radarRadii } from './airport-radar.js';
 
 const $=id=>document.getElementById(id);
 const by=selector=>Array.from(document.querySelectorAll(selector));
@@ -18,15 +18,19 @@ const state={
   mode:'demo',tab:'flights',region:'europe',selected:'demo:DLH418',selectedAirport:null,detail:null,query:'',status:'all',
   altitude:0,sort:'default',units:load('units','aviation'),theme:load('theme','dark'),favorites:load('favorites',{}),
   flights:[],history:new Map(),tracking:null,radar:null,pinnedAirports:load('pinned-airports',[]),
+  autoLocation:load('auto-location',true),nearby:{enabled:false,point:null,anchor:null,message:''},
   updatedAt:null,loading:false,error:'',liveKey:'',sequence:0,pending:null
 };
 let moveTimer,toastTimer,liveTimer,demoTimer,installPrompt;
 let listMarkup='',detailMarkup='';
+let geoWatch=null,geoSequence=0;
+const NEARBY_KM=120;
 for(const node of by('[data-icon]'))node.innerHTML=icon(node.dataset.icon);
 const map=new FlightMap($('canvas'),$('scale'),viewChanged,(id,airport)=>airport?chooseAirport(id):chooseFlight(id));
 map.theme=state.theme;
 $('units').value=state.units;
 $('theme').value=state.theme;
+$('auto-location').checked=state.autoLocation;
 function updateClock(){$('clock').textContent=time(new Date(),true)+' UTC';}
 updateClock();
 setInterval(()=>{
@@ -64,6 +68,7 @@ function chooseAirport(id,center=false){
   const airport=airports.find(a=>a.id===id);
   if(!airport)return;
   stopTracking(true);
+  stopNearby();
   state.radar=null;
   state.selectedAirport=id;
   state.selected=null;
@@ -95,8 +100,10 @@ function render(){
     airports:['Letiská','Vybrané európske letiská','Hľadať mesto alebo kód…','pin']
   };
   const radar=state.radar;
+  const nearbyPoint=state.nearby.point;
   const [title,subtitle,placeholder,headingIcon]=radar?
-    ['Letiskový radar',radar.airport.city+' · '+radar.airport.code,'Hľadať lietadlo v okolí…','radar']:titles[state.tab];
+    ['Letiskový radar',radar.airport.city+' · '+radar.airport.code,'Hľadať lietadlo v okolí…','radar']:
+    nearbyPoint&&state.tab==='flights'?['Moje okolie','Do '+NEARBY_KM+' km od tvojej polohy','Hľadať lietadlo v okolí…','navigate']:titles[state.tab];
   $('sidebar-title').textContent=title;
   $('sidebar-subtitle').textContent=subtitle;
   $('search').placeholder=placeholder;
@@ -126,16 +133,20 @@ function render(){
   $('zoom-in').disabled=map.view.zoom>=22;
   $('zoom-out').disabled=map.view.zoom<=.68;
 
-  const regionFlights=visibleFlights();
+  const localFlights=nearbyPoint?nearbyFlights(filteredFlights(),nearbyPoint,NEARBY_KM):null;
+  const regionFlights=localFlights||visibleFlights();
   $('flight-count').textContent=regionFlights.length;
   const nearby=radar?nearbyFlights(allFlights(),radar.airport,radar.radius):[];
   const queriedNearby=nearby.filter(matchFlight);
   $('radar-region-option').hidden=!radar;
   if(radar)$('radar-region-option').textContent=radar.airport.code+' · '+radar.radius+' km';
-  $('region').value=radar?'radar':state.region;
+  $('nearby-region-option').hidden=!nearbyPoint;
+  $('region').value=radar?'radar':nearbyPoint?'nearby':state.region;
+  $('nearby').setAttribute('aria-pressed',String(state.nearby.enabled));
+  $('nearby-legend').hidden=!nearbyPoint;
   $('airport-radar-controls').hidden=!radar;
   if(radar)renderRadarControls(radar,queriedNearby);
-  const resetLabel=radar?'Centrovať letiskový radar':'Centrovať Európu';
+  const resetLabel=radar?'Centrovať letiskový radar':nearbyPoint?'Centrovať moju polohu':'Centrovať Európu';
   $('reset-map').title=resetLabel;
   $('reset-map').setAttribute('aria-label',resetLabel);
   let rows=[];
@@ -146,7 +157,7 @@ function render(){
   }else if(state.tab==='favorites'){
     rows=Object.values(state.favorites).map(f=>allFlights().find(current=>current.id===f.id)||f);
   }else{
-    rows=state.query.trim()?filteredFlights():regionFlights;
+    rows=state.query.trim()&&!localFlights?filteredFlights():regionFlights;
   }
   if(state.tab!=='airports'){
     rows=rows.filter(matchFlight);
@@ -159,7 +170,7 @@ function render(){
     ? ['Zatiaľ bez obľúbených','Otvor detail letu a klikni na hviezdičku.']
     : state.tab==='airports'||state.query.trim()
       ? ['Žiadne výsledky','Skús iný vyhľadávací výraz.']
-      : state.mode==='live'&&map.view.zoom<2.4
+      : state.mode==='live'&&!nearbyPoint&&map.view.zoom<2.4
         ? ['Priblíž oblasť','Živé polohy sa načítajú po priblížení mapy.']
         : state.loading
           ? ['Načítavam lietadlá','Čakám na živé údaje z adsb.lol.']
@@ -185,15 +196,18 @@ function render(){
   if(active)$('tracking-label').textContent=(stale?'Posledná poloha · ':'Sledujem ')+tracking.last.callsign;
   map.selected=state.selected;
   map.selectedAirport=radar?.airport.id||state.selectedAirport;
+  map.userLocation=nearbyPoint;
   map.radar=radar;
   map.trackedFlight=active?tracking.last:null;
   map.trackingStale=stale;
-  map.flights=radar?rows:(state.query.trim()?filteredFlights().filter(matchFlight):filteredFlights());
+  const mapFlights=localFlights||filteredFlights();
+  map.flights=radar?rows:(state.query.trim()?mapFlights.filter(matchFlight):mapFlights);
   map.history=active?tracking.samples:state.history.get(state.selected)||[];
   map.layers.airports=$('show-airports').checked||(state.tab==='airports'&&!radar);
   map.draw();
 
-  const notice=state.mode==='live'?(!navigator.onLine?'Si offline. Živé polohy potrebujú internet.':!radar&&map.view.zoom<2.4?'Priblíž mapu pre živé údaje.':state.error||(!state.updatedAt&&state.loading?'Načítavam živé polohy…':'')):'';
+  const liveNotice=state.mode==='live'?(!navigator.onLine?'Si offline. Živé polohy potrebujú internet.':!radar&&!nearbyPoint&&map.view.zoom<2.4?'Priblíž mapu pre živé údaje.':state.error||(!state.updatedAt&&state.loading?'Načítavam živé polohy…':'')):'';
+  const notice=state.nearby.message||liveNotice;
   $('map-notice').textContent=notice;
   $('map-notice').hidden=!notice;
 }
@@ -205,7 +219,7 @@ function row(item){
   const title=airport?item.code:item.callsign;
   const subtitle=airport?item.city+' · '+item.name:radar?(radarLabels[item.phase]||'Vo vzduchu')+' · '+kind(item):kind(item);
   const current=item.id===state.selected||item.id===state.selectedAirport;
-  const distance=radar?new Intl.NumberFormat('sk-SK',{maximumFractionDigits:1}).format(item.distance)+' km':null;
+  const distance=Number.isFinite(item.distance)?new Intl.NumberFormat('sk-SK',{maximumFractionDigits:1}).format(item.distance)+' km':null;
   const info=airport?'<b>'+escape(item.icao)+'</b>':'<b>'+escape(altitude(item.alt,item.ground))+'</b><span>'+escape(distance||speed(item.speed))+'</span>';
   return '<button class="row'+(current?' current':'')+'" data-row="'+id+'"'+(radar?' data-phase-type="'+item.phase+'"':'')+'><span class="row-icon '+(airport?'airport':item.ground?'ground':'')+'">'+icon(airport?'pin':'plane')+'</span><span class="row-main"><strong>'+escape(title)+'</strong><small>'+escape(subtitle)+'</small></span><span class="row-metric">'+info+'</span><span class="arrow">'+icon('chevronRight')+'</span></button>';
 }
@@ -236,6 +250,82 @@ function renderRadarControls(radar,flights){
     button.setAttribute('aria-pressed',String(radar.phase===phase));
     button.lastElementChild.textContent=phase==='all'?flights.length:flights.filter(flight=>flight.phase===phase).length;
   }
+}
+
+function pauseNearbyWatch(){
+  geoSequence++;
+  if(geoWatch===null)return;
+  navigator.geolocation.clearWatch(geoWatch);
+  geoWatch=null;
+}
+
+function stopNearby(){
+  pauseNearbyWatch();
+  state.nearby={enabled:false,point:null,anchor:null,message:''};
+}
+
+function nearbyFailure(message){
+  stopNearby();
+  state.nearby.message=message;
+  render();
+}
+
+function startNearby(){
+  if(!navigator.geolocation){
+    nearbyFailure('Poloha tu nie je dostupná. Vyber oblasť na mape.');
+    return;
+  }
+  state.nearby.enabled=true;
+  if(!state.nearby.point)state.nearby.message='Zisťujem tvoju polohu…';
+  render();
+  watchNearby();
+}
+
+function watchNearby(){
+  if(!state.nearby.enabled||geoWatch!==null||document.hidden)return;
+  const sequence=++geoSequence;
+  geoWatch=navigator.geolocation.watchPosition(({coords})=>{
+    if(sequence!==geoSequence)return;
+    const point={lat:coords.latitude,lon:coords.longitude};
+    if(!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||point.lat<27||point.lat>72||point.lon< -31||point.lon>42){
+      nearbyFailure('Tvoja poloha je mimo pokrytia tejto mapy. Vyber európsku oblasť ručne.');
+      return;
+    }
+    const session=state.nearby;
+    const first=!session.anchor;
+    const moved=first||distanceKm(point,session.anchor)>=10;
+    session.point=point;
+    session.message='';
+    if(moved){
+      session.anchor=point;
+      if(first){
+        stopTracking(true);
+        state.radar=null;
+        state.tab='flights';
+        state.detail=null;
+        state.selected=null;
+        state.selectedAirport=null;
+        state.query='';
+        $('search').value='';
+        map.fitArea(point,NEARBY_KM);
+      }else map.move(point.lon,point.lat,map.view.zoom,false);
+    }
+    if(state.mode==='demo')setMode('live');
+    else{
+      render();
+      if(moved)reload();
+    }
+  },error=>{
+    if(sequence!==geoSequence)return;
+    if(error.code===1){
+      nearbyFailure('Prístup k polohe je vypnutý. Povoľ ho v prehliadači alebo vyber oblasť ručne.');
+    }else if(state.nearby.point){
+      state.nearby.message='Poloha sa neobnovila. Zobrazuje sa posledná známa oblasť.';
+      render();
+    }else{
+      nearbyFailure('Polohu sa nepodarilo zistiť. Skús to znova alebo vyber oblasť ručne.');
+    }
+  },{enableHighAccuracy:false,maximumAge:60000,timeout:12000});
 }
 
 function radarEmpty(){
@@ -324,7 +414,7 @@ function toast(message){
 }
 function liveTick(){
   clearTimeout(liveTimer);
-  if(state.mode==='live'&&(state.radar||map.view.zoom>=2.4)&&!document.hidden)liveTimer=setTimeout(()=>reload(true),180000);
+  if(state.mode==='live'&&(state.radar||state.nearby.point||map.view.zoom>=2.4)&&!document.hidden)liveTimer=setTimeout(()=>reload(true),180000);
 }
 
 function recordPoint(flight){
@@ -366,6 +456,7 @@ function stopTracking(discard=false){
 }
 
 function startTracking(flight){
+  stopNearby();
   stopTracking(true);
   const session={active:true,last:flight,samples:[],missing:false};
   addTrackingSample(session,flight,state.mode==='demo'?Date.now():state.updatedAt??Date.now());
@@ -397,8 +488,9 @@ function startTracking(flight){
 }
 
 async function reload(force=false){
-  if(state.mode!=='live'||(!state.radar&&map.view.zoom<2.4)||!navigator.onLine)return;
-  const {lat,lon}=state.radar?.airport||(state.tracking?.active?state.tracking.last:map.view);
+  const nearby=state.nearby.point;
+  if(state.mode!=='live'||(!state.radar&&!nearby&&map.view.zoom<2.4)||!navigator.onLine)return;
+  const {lat,lon}=state.radar?.airport||(state.tracking?.active?state.tracking.last:nearby||map.view);
   const key=Math.round(lat)+','+Math.round(lon);
   if(!force&&state.liveKey===key&&(state.updatedAt||state.loading))return;
   if(state.loading&&state.liveKey===key)return;
@@ -413,7 +505,8 @@ async function reload(force=false){
   render();
   const timeout=setTimeout(()=>controller.abort(),19000);
   try{
-    const response=await fetch('/api/flights?'+new URLSearchParams({lat,lon}),{signal:controller.signal});
+    const area=nearby?{lat:Math.round(lat),lon:Math.round(lon)}:{lat,lon};
+    const response=await fetch('/api/flights?'+new URLSearchParams(area),{signal:controller.signal});
     const result=await response.json();
     if(token!==state.sequence)return;
     if(!response.ok)throw new Error(result.error||'Údaje sa nepodarilo obnoviť.');
@@ -453,11 +546,12 @@ async function reload(force=false){
 
 function viewChanged(cause){
   clearTimeout(moveTimer);
+  if(cause==='pan')stopNearby();
   if(state.tracking?.active){
     if(cause==='pan')stopTracking();
     if(cause==='zoom')centerTracking();
   }
-  if(state.mode==='live'&&!state.radar&&map.view.zoom<2.4){
+  if(state.mode==='live'&&!state.radar&&!state.nearby.point&&map.view.zoom<2.4){
     clearTimeout(liveTimer);
     state.sequence++;
     state.pending?.abort();
@@ -473,6 +567,7 @@ function viewChanged(cause){
 }
 function setMode(mode){
   if(mode===state.mode)return;
+  if(mode==='demo')stopNearby();
   stopTracking(true);
   state.mode=mode;
   state.sequence++;
@@ -509,6 +604,7 @@ function toggleAirportPin(id){
 }
 function openRadar(airport,mode=state.mode,radius=50){
   stopTracking(true);
+  stopNearby();
   state.radar={airport,radius:radarRadii.includes(radius)?radius:50,phase:'all',demo:demoAirportFlights(airport)};
   state.tab='airports';
   state.detail=null;
@@ -517,7 +613,7 @@ function openRadar(airport,mode=state.mode,radius=50){
   state.followLink=false;
   state.query='';
   $('search').value='';
-  map.fitAirport(airport,state.radar.radius);
+  map.fitArea(airport,state.radar.radius);
   if(mode!==state.mode)setMode(mode);
   else{
     render();
@@ -525,12 +621,15 @@ function openRadar(airport,mode=state.mode,radius=50){
   }
 }
 function chooseRegion(region){
+  if(region==='radar'||region==='nearby')return;
   stopTracking();
+  stopNearby();
   state.region=region;
   map.setRegion(region);
   if(state.radar)selectTab('flights');
 }
 function sharedView(){
+  if(location.hash)stopNearby();
   stopTracking(true);
   const params=new URLSearchParams(location.hash.slice(1));
   const id=params.get('flight'),airport=params.get('airport');
@@ -633,7 +732,7 @@ $('radar-radius').addEventListener('change',event=>{
   stopTracking();
   state.detail=null;
   state.radar.radius=radius;
-  map.fitAirport(state.radar.airport,radius);
+  map.fitArea(state.radar.airport,radius);
   render();
 });
 $('radar-pin').addEventListener('click',()=>{
@@ -650,13 +749,28 @@ $('search').addEventListener('input',event=>{
   state.detail=null;
   render();
 });
+$('nearby').addEventListener('click',()=>{
+  if(state.nearby.enabled){
+    stopNearby();
+    render();
+  }else startNearby();
+});
+$('auto-location').addEventListener('change',event=>{
+  state.autoLocation=event.target.checked;
+  save('auto-location',state.autoLocation);
+  if(state.autoLocation)startNearby();
+  else{
+    stopNearby();
+    render();
+  }
+});
 $('live').addEventListener('click',()=>{
   if(state.mode==='demo'&&!state.radar&&map.view.zoom<2.4)chooseRegion('central');
   setMode(state.mode==='demo'?'live':'demo');
 });
 $('refresh').addEventListener('click',()=>{
   if(state.mode==='demo')toast('Zobrazuješ ukážkové údaje.');
-  else if(!state.radar&&map.view.zoom<2.4)toast('Priblíž mapu pre živé údaje.');
+  else if(!state.radar&&!state.nearby.point&&map.view.zoom<2.4)toast('Priblíž mapu pre živé údaje.');
   else reload(true);
 });
 $('settings').addEventListener('click',()=>$('settings-dialog').showModal());
@@ -710,7 +824,10 @@ $('zoom-out').addEventListener('click',()=>map.zoom(1/1.38));
 $('reset-map').addEventListener('click',()=>{
   if(state.radar){
     stopTracking();
-    map.fitAirport(state.radar.airport,state.radar.radius);
+    map.fitArea(state.radar.airport,state.radar.radius);
+    render();
+  }else if(state.nearby.point){
+    map.fitArea(state.nearby.point,NEARBY_KM);
     render();
   }else chooseRegion('europe');
 });
@@ -737,10 +854,15 @@ document.addEventListener('keydown',event=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)clearTimeout(liveTimer);
-  else if(state.mode==='live'){
-    if(!state.updatedAt||Date.now()-state.updatedAt>=180000)reload(true);
-    else liveTick();
+  if(document.hidden){
+    clearTimeout(liveTimer);
+    pauseNearbyWatch();
+  }else{
+    watchNearby();
+    if(state.mode==='live'){
+      if(!state.updatedAt||Date.now()-state.updatedAt>=180000)reload(true);
+      else liveTick();
+    }
   }
 });
 new ResizeObserver(render).observe($('canvas'));
@@ -753,3 +875,4 @@ if('serviceWorker' in navigator){
 }
 sharedView();
 render();
+if(!location.hash&&state.autoLocation)startNearby();

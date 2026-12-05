@@ -2,6 +2,10 @@
 
 Slovenská webová aplikácia na sledovanie letovej prevádzky nad Európou. Obsahuje interaktívnu mapu, vyhľadávanie, filtre, detaily lietadiel, letiská a obľúbené lety.
 
+## Moje okolie
+
+Ak v prehliadači povolíš polohu, AeroScope po otvorení načíta živé lietadlá do 120 km a zoradí ich podľa vzdialenosti. Približnú oblasť si môžeš zobraziť aj tlačidlom **Moje okolie**. Automatické načítanie sa dá vypnúť v nastaveniach. Presná poloha sa neukladá a požiadavka na dáta používa zaokrúhlené súradnice.
+
 ## Sledovanie lietadla
 
 V detaile letu vyber **Sledovať lietadlo**. Mapa sa centruje na lietadlo a grafy výšky a rýchlosti pribúdajú s každou novou polohou. Pri výpadku signálu sa zobrazí posledná známa poloha. Živé údaje sa obnovujú približne každé tri minúty. Sledovanie sa dá vyskúšať aj v demo režime.
