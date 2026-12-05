@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="AeroScope – interaktívna mapa letovej prevádzky nad Európou.">
+  <title>AeroScope — Letová mapa Európy</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="AeroScope, úvod"><span class="logo" data-icon="radar"></span><span>Aero<span class="brand-accent">Scope</span></span></a>
+      <nav aria-label="Hlavná navigácia">
+        <button data-tab="flights" class="nav-button active"><span data-icon="map"></span><span>Letová mapa</span></button>
+        <button data-tab="favorites" class="nav-button"><span data-icon="star"></span><span>Obľúbené</span></button>
+        <button data-tab="airports" class="nav-button"><span data-icon="pin"></span><span>Letiská</span></button>
+      </nav>
+      <div class="header-right">
+        <span class="utc" title="Svetový koordinovaný čas"><span data-icon="clock"></span><span id="clock">--:-- UTC</span></span>
+        <button class="icon-button settings" id="settings" aria-label="Nastavenia" title="Nastavenia"><span data-icon="settings"></span></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="headline" aria-labelledby="heading">
+      <div>
+        <div class="eyebrow"><span data-icon="globe"></span> EURÓPSKY VZDUŠNÝ PRIESTOR</div>
+        <h1 id="heading">Letová mapa</h1>
+        <p>Sleduj lietadlá nad Európou a preskúmaj ich údaje.</p>
+      </div>
+      <div class="headline-actions">
+        <span id="mode" class="status-pill"><i></i><span>Demo režim</span></span>
+        <button id="live" class="primary"><span data-icon="activity"></span><span>Zapnúť živé dáta</span></button>
+      </div>
+    </section>
+    <section class="workspace" id="workspace" aria-label="Letový radar">
+      <section class="map" id="map" aria-label="Interaktívna mapa Európy">
+        <canvas tabindex="0" id="canvas" aria-label="Mapa lietadiel. Šípkami posunieš mapu, klávesmi plus a mínus zmeníš priblíženie."></canvas>
+        <div class="map-top">
+          <div class="map-select">
+            <span data-icon="globe"></span>
+            <select id="region" aria-label="Vybrať oblasť">
+              <option value="europe">Európa</option><option value="central">Stredná Európa</option><option value="slovakia">Slovensko</option><option value="west">Západná Európa</option><option value="north">Severná Európa</option><option value="south">Južná Európa</option>
+            </select>
+            <span data-icon="chevronDown"></span>
+          </div>
+          <div class="map-tools">
+            <button id="layers" class="map-button" aria-label="Vrstvy mapy" title="Vrstvy mapy" aria-expanded="false"><span data-icon="layers"></span></button>
+            <button id="fullscreen" class="map-button" aria-label="Celá obrazovka" title="Celá obrazovka"><span data-icon="maximize"></span></button>
+          </div>
+        </div>
+        <div id="layer-menu" class="popover map-popover" hidden>
+          <strong>Vrstvy mapy</strong>
+          <label><input id="show-airports" type="checkbox"> Letiská</label>
+          <label><input id="show-labels" type="checkbox" checked> Názvy miest a krajín</label>
+          <label><input id="show-tracks" type="checkbox" checked> Stopa vybraného letu</label>
+        </div>
+        <div class="zoom-tools">
+          <div class="zoom-group">
+            <button class="map-button" id="zoom-in" aria-label="Priblížiť" title="Priblížiť"><span data-icon="plus"></span></button>
+            <button class="map-button" id="zoom-out" aria-label="Oddialiť" title="Oddialiť"><span data-icon="minus"></span></button>
+          </div>
+          <button class="map-button" id="reset-map" aria-label="Centrovať Európu" title="Centrovať Európu"><span data-icon="locate"></span></button>
+        </div>
+        <div id="map-notice" class="map-notice" hidden></div>
+        <div class="map-bottom">
+          <div class="map-legend"><span><i></i> Vo vzduchu</span><span><i></i> Na zemi</span><span><i></i> Vybraný let</span></div>
+          <div class="map-attribution"><div id="scale"></div><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a></div>
+        </div>
+      </section>
+      <aside class="sidebar" aria-labelledby="sidebar-title">
+        <div class="panel-top">
+          <div class="panel-heading">
+            <div class="heading-icon" data-icon="plane"></div>
+            <div><h2 id="sidebar-title">Lietadlá</h2><p id="sidebar-subtitle">Letová prevádzka v oblasti</p></div>
+            <button class="icon-button refresh" id="refresh" aria-label="Obnoviť údaje" title="Obnoviť údaje"><span data-icon="refresh"></span></button>
+          </div>
+          <div class="search-row">
+            <label class="search"><span data-icon="search"></span><input id="search" type="search" autocomplete="off" placeholder="Hľadať let alebo lietadlo…" aria-label="Hľadať let alebo lietadlo"><kbd>/</kbd></label>
+            <button class="icon-button filter-button" id="filter-button" aria-label="Filtre" title="Filtre" aria-expanded="false"><span data-icon="filter"></span></button>
+          </div>
+          <div id="filter-menu" class="popover filter-menu" hidden>
+            <div class="popover-heading"><strong>Filtre lietadiel</strong><button class="text-button" id="clear-filters">Vynulovať</button></div>
+            <label>Min. výška <select id="altitude"><option value="0">Bez limitu</option><option value="10000">10 000 ft</option><option value="20000">20 000 ft</option><option value="30000">30 000 ft</option></select></label>
+            <label>Zoradiť podľa <select id="sort"><option value="default">Predvolené</option><option value="altitude">Výška</option><option value="speed">Rýchlosť</option><option value="name">Volací znak</option></select></label>
+          </div>
+          <div class="tabs" id="flight-tabs" aria-label="Stav lietadla">
+            <button class="tab active" data-status="all">Všetky <span id="flight-count">0</span></button>
+            <button class="tab" data-status="air">Vo vzduchu</button>
+            <button class="tab" data-status="ground">Na zemi</button>
+          </div>
+        </div>
+        <div class="list" id="list"></div>
+        <div class="detail" id="detail" hidden></div>
+        <div class="panel-footer">
+          <span><i></i><span id="source">Ukážkové údaje</span></span>
+          <span id="updated"> </span>
+        </div>
+      </aside>
+    </section>
+    <footer><span>AeroScope <span class="footer-divider">·</span> Európska letová mapa</span><span><span data-icon="database"></span> Zdroj živých polôh <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a> <span class="footer-divider">·</span> <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a></span></footer>
+  </main>
+  <dialog id="settings-dialog">
+    <form method="dialog">
+      <div class="popover-heading"><h2>Nastavenia</h2><button class="icon-button" aria-label="Zavrieť nastavenia"><span data-icon="x"></span></button></div>
+      <label>Jednotky <select id="units"><option value="aviation">Letecké (ft, kt)</option><option value="metric">Metrické (m, km/h)</option></select></label>
+      <label>Mapa <select id="theme"><option value="dark">Tmavá</option><option value="light">Svetlá</option></select></label>
+      <div id="install-section" class="install-section">
+        <button id="install" class="primary" type="button" hidden>Inštalovať AeroScope</button>
+        <p id="install-help">Na iPhone v Safari vyber Zdieľať → Pridať na plochu. V Chrome alebo Edge použi voľbu inštalácie v ponuke prehliadača.</p>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
