@@ -43,12 +43,16 @@ async function fetchArea(lat,lon){
   if(status!==200 || split<0) throw new Error('Dátový zdroj je momentálne nedostupný.');
   const result = JSON.parse(stdout.slice(split).trim());
   if(!Array.isArray(result.ac)) throw new Error('Dátový zdroj vrátil neplatnú odpoveď.');
+  const updatedAt=Date.now();
+  const sourceTime=number(result.now);
+  const snapshotAt=sourceTime>0?Math.min(updatedAt,sourceTime<1e12?sourceTime*1000:sourceTime):updatedAt;
   const aircraft = result.ac.filter(a=>number(a.lat)!==null && number(a.lon)!==null && typeof a.hex==='string' && (number(a.seen_pos)??0)<=180).map(a=>({
     id:'live:'+a.hex,callsign:String(a.flight||a.r||a.hex).trim()||a.hex,register:a.r||'',type:a.t||'',
     name:a.desc||'',lat:a.lat,lon:a.lon,alt:number(a.alt_baro)??number(a.alt_geom),speed:number(a.gs),
-    heading:number(a.track)??number(a.true_heading),ground:a.alt_baro==='ground',rate:number(a.baro_rate)??number(a.geom_rate)
+    heading:number(a.track)??number(a.true_heading),ground:a.alt_baro==='ground',rate:number(a.baro_rate)??number(a.geom_rate),
+    positionAt:number(a.seen_pos)===null?null:Math.round(snapshotAt-Math.max(0,a.seen_pos)*1000)
   }));
-  return {aircraft,updatedAt:Date.now(),lat,lon};
+  return {aircraft,updatedAt,lat,lon};
 }
 
 async function live(url,res){

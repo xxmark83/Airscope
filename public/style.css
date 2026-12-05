@@ -194,3 +194,31 @@ dialog .icon-button{width:32px;min-width:32px;height:32px}
   .nav-button>span:nth-child(2){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .panel-top{padding-top:13px}
 }
+.tracking-map{
+  position:absolute;left:17px;bottom:57px;z-index:2;display:flex;align-items:stretch;
+  max-width:calc(100% - 78px);background:#201c3c;border:1px solid #6f5eb0;border-radius:9px;
+  box-shadow:0 3px 12px #02061740;color:#f4efff
+}
+.tracking-map.stale{background:#332b20;border-color:#967346;color:#ffe0a6}
+.tracking-map button{display:flex;align-items:center;gap:7px;min-height:37px;padding:0 10px;font-size:11px;font-weight:800;text-align:left}
+.tracking-map button:hover{background:#ffffff16}
+.tracking-map svg{width:15px;height:15px}
+#tracking-stop{border-left:1px solid #ffffff25}
+.follow-button{width:100%;margin-bottom:9px}
+.follow-button.following{background:var(--tint);color:var(--purple-dark);box-shadow:none;border:1px solid #ded7ff}
+.follow-button.following:hover{background:#e5dfff}
+.follow-state{display:flex;align-items:center;gap:6px;color:#186d58;font-size:11px;font-weight:800;margin:1px 0 9px}
+.follow-state.stale{color:#8a5a17}
+.follow-state.inactive{color:var(--muted)}
+.follow-state i{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+.follow-time{margin-left:auto;color:var(--muted);white-space:nowrap;font-size:10px;font-variant-numeric:tabular-nums}
+.route+.follow-state{margin-top:8px}
+.history-panel{margin:11px 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fafbfe}
+.history-heading{display:flex;justify-content:space-between;align-items:baseline;gap:7px;margin-bottom:8px}
+.history-heading h4{margin:0;font-size:12px}
+.history-heading span,.history-times,.history-chart small{font-size:10px;color:var(--muted);font-weight:600}
+.history-chart{margin-top:7px}
+.history-chart>div{display:flex;justify-content:space-between;gap:7px;font-size:11px}
+.history-chart canvas{display:block;width:100%;height:37px;margin-top:3px}
+.history-times{display:flex;justify-content:space-between;gap:7px;margin-top:2px}
+@media(max-width:745px){.tracking-map{left:10px;bottom:52px}}

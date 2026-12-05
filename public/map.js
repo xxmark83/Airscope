@@ -61,10 +61,10 @@ export class FlightMap{
     const [x,y]=this.project(lon,lat);
     return x>=-padding&&x<=this.width+padding&&y>=-padding&&y<=this.height+padding;
   }
-  move(lon,lat,zoom=this.view.zoom,notify=true){
+  move(lon,lat,zoom=this.view.zoom,notify=true,cause){
     this.view={lon:clamp(lon,-31,42),lat:clamp(lat,27,72),zoom:clamp(zoom,.68,22)};
     this.draw();
-    if(notify)this.onMove();
+    if(notify)this.onMove(cause);
   }
   setRegion(region){
     const [lon,lat,zoom]=regions[region]||regions.europe;
@@ -74,7 +74,7 @@ export class FlightMap{
     const [lon,lat]=this.inverse(x,y);
     const before=this.view.zoom,next=clamp(before*multiplier,.68,22);
     const ratio=before/next;
-    this.move(lon+(this.view.lon-lon)*ratio,lat+(this.view.lat-lat)*ratio,next);
+    this.move(lon+(this.view.lon-lon)*ratio,lat+(this.view.lat-lat)*ratio,next,true,'zoom');
   }
 
   draw(){
@@ -131,7 +131,7 @@ export class FlightMap{
     }
 
     this.points=[];
-    const selected=this.flights.find(flight=>flight.id===this.selected);
+    const selected=this.trackedFlight||this.flights.find(flight=>flight.id===this.selected);
     if(selected&&this.layers.tracks)this.drawTrack(selected,p);
     if(this.layers.airports||this.selectedAirport){
       for(const airport of airports){
@@ -157,7 +157,7 @@ export class FlightMap{
     }
     const cells=new Set();
     for(const flight of this.flights){
-      if(flight===selected||!this.visible(flight.lon,flight.lat,12))continue;
+      if(flight.id===selected?.id||!this.visible(flight.lon,flight.lat,12))continue;
       const [x,y]=this.project(flight.lon,flight.lat);
       const cell=Math.floor(x/11)+','+Math.floor(y/11);
       if(cells.has(cell))continue;
@@ -202,7 +202,7 @@ export class FlightMap{
 
   drawTrack(selected,p){
     const {ctx}=this;
-    const demo=selected.id.startsWith('demo:');
+    const demo=selected.id.startsWith('demo:')&&!this.trackedFlight;
     const origin=airports.find(a=>a.code===selected.origin);
     const destination=airports.find(a=>a.code===selected.destination);
     const path=demo&&origin&&destination?[origin,selected,destination]:this.history;
@@ -231,7 +231,8 @@ export class FlightMap{
 
   drawPlane(flight,x,y,p,selected){
     const {ctx}=this;
-    const color=selected?p.selected:flight.ground?p.ground:p.air;
+    const stale=selected&&this.trackedFlight&&this.trackingStale;
+    const color=stale?'#dca44b':selected?p.selected:flight.ground?p.ground:p.air;
     if(selected){
       ctx.fillStyle=p.halo;
       ctx.beginPath();
@@ -239,7 +240,7 @@ export class FlightMap{
       ctx.fill();
       ctx.beginPath();
       ctx.arc(x,y,15,0,Math.PI*2);
-      ctx.strokeStyle=p.selected;
+      ctx.strokeStyle=color;
       ctx.lineWidth=1.1;
       ctx.stroke();
     }
@@ -256,12 +257,12 @@ export class FlightMap{
     ctx.restore();
     this.points.push({x,y,id:flight.id});
     if(selected){
-      const title=flight.callsign;
+      const title=stale?flight.callsign+' · posledná poloha':flight.callsign;
       ctx.font='800 11px Jakarta, sans-serif';
       const w=ctx.measureText(title).width+18;
       const left=x+w+22<this.width?x+22:x-w-22;
       ctx.fillStyle=p.tag;
-      ctx.strokeStyle=p.selected;
+      ctx.strokeStyle=color;
       ctx.lineWidth=.9;
       ctx.beginPath();
       ctx.roundRect(left,y-12,w,24,5);
@@ -285,7 +286,7 @@ export class FlightMap{
 
   setupInput(){
     const canvas=this.canvas,pointers=new Map();
-    let moved=false;
+    let moved=false,panned=false;
     const local=event=>{
       const rect=canvas.getBoundingClientRect();
       return {x:event.clientX-rect.left,y:event.clientY-rect.top};
@@ -298,7 +299,7 @@ export class FlightMap{
     };
     canvas.addEventListener('pointerdown',event=>{
       if(event.button!==0)return;
-      if(pointers.size===0)moved=false;
+      if(pointers.size===0){moved=false;panned=false;}
       pointers.set(event.pointerId,position(event));
       canvas.setPointerCapture(event.pointerId);
     });
@@ -317,13 +318,14 @@ export class FlightMap{
         const from=distance(before,other),to=distance(after,other),rect=canvas.getBoundingClientRect();
         if(from>2)this.zoom(to/from,(after.x+other.x)/2-rect.left,(after.y+other.y)/2-rect.top);
       }else if(pointers.size===1){
+        panned=true;
         this.move(this.view.lon-dx/(this.pixels*.82),this.view.lat+dy/this.pixels,this.view.zoom,false);
       }
     });
     canvas.addEventListener('pointerup',event=>{
       pointers.delete(event.pointerId);
       if(moved){
-        if(!pointers.size)this.onMove();
+        if(!pointers.size)this.onMove(panned?'pan':'zoom');
         return;
       }
       const target=hit(event);
@@ -331,7 +333,7 @@ export class FlightMap{
     });
     canvas.addEventListener('pointercancel',event=>{
       pointers.delete(event.pointerId);
-      if(!pointers.size&&moved)this.onMove();
+      if(!pointers.size&&moved)this.onMove(panned?'pan':'zoom');
     });
     canvas.addEventListener('wheel',event=>{
       event.preventDefault();
@@ -345,7 +347,8 @@ export class FlightMap{
     });
     canvas.addEventListener('keydown',event=>{
       const delta=32/this.pixels,{lon,lat}=this.view;
-      const actions={ArrowLeft:()=>this.move(lon-delta,lat),ArrowRight:()=>this.move(lon+delta,lat),ArrowUp:()=>this.move(lon,lat+delta),ArrowDown:()=>this.move(lon,lat-delta),'+':()=>this.zoom(1.25),'=':()=>this.zoom(1.25),'-':()=>this.zoom(.8)};
+      const pan=(x,y)=>this.move(x,y,this.view.zoom,true,'pan');
+      const actions={ArrowLeft:()=>pan(lon-delta,lat),ArrowRight:()=>pan(lon+delta,lat),ArrowUp:()=>pan(lon,lat+delta),ArrowDown:()=>pan(lon,lat-delta),'+':()=>this.zoom(1.25),'=':()=>this.zoom(1.25),'-':()=>this.zoom(.8)};
       if(actions[event.key]){
         event.preventDefault();
         actions[event.key]();

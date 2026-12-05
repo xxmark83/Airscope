@@ -1,5 +1,6 @@
 import { airports,demoFlights,icon } from './data.js';
 import { FlightMap } from './map.js';
+import { drawHistoryChart } from './history-chart.js';
 
 const $=id=>document.getElementById(id);
 const by=selector=>Array.from(document.querySelectorAll(selector));
@@ -15,9 +16,9 @@ function save(key,value){try{localStorage.setItem('aeroscope-'+key,JSON.stringif
 const state={
   mode:'demo',tab:'flights',selected:'demo:DLH418',selectedAirport:null,detail:null,query:'',status:'all',
   altitude:0,sort:'default',units:load('units','aviation'),theme:load('theme','dark'),favorites:load('favorites',{}),
-  flights:[],history:new Map(),updatedAt:null,loading:false,error:'',liveKey:'',sequence:0,pending:null
+  flights:[],history:new Map(),tracking:null,updatedAt:null,loading:false,error:'',liveKey:'',sequence:0,pending:null
 };
-let moveTimer,toastTimer,liveTimer,installPrompt;
+let moveTimer,toastTimer,liveTimer,demoTimer,installPrompt;
 let listMarkup='',detailMarkup='';
 for(const node of by('[data-icon]'))node.innerHTML=icon(node.dataset.icon);
 const map=new FlightMap($('canvas'),$('scale'),viewChanged,(id,airport)=>airport?chooseAirport(id):chooseFlight(id));
@@ -26,19 +27,27 @@ $('units').value=state.units;
 $('theme').value=state.theme;
 function updateClock(){$('clock').textContent=time(new Date(),true)+' UTC';}
 updateClock();
-setInterval(updateClock,10000);
+setInterval(()=>{
+  updateClock();
+  if(state.tracking?.active&&state.mode==='live')render();
+},10000);
 
 const altitude=(value,ground=false)=>ground?'Na zemi':value==null?'—':state.units==='metric'?format(value*.3048)+' m':format(value)+' ft';
 const speed=value=>value==null?'—':state.units==='metric'?format(value*1.852)+' km/h':format(value)+' kt';
 const kind=flight=>[flight.name,flight.type||flight.register].filter(Boolean).join(' · ')||'Údaje ADS-B';
-const allFlights=()=>state.mode==='demo'?demoFlights:state.flights;
+const allFlights=()=>{
+  if(state.mode==='live')return state.flights;
+  const demo=state.tracking?.last;
+  return demo?demoFlights.map(f=>f.id===demo.id?demo:f):demoFlights;
+};
 const filteredFlights=()=>allFlights().filter(f=>(state.status==='all'||(state.status==='ground')===f.ground)&&(!state.altitude||(!f.ground&&(f.alt??0)>=state.altitude)));
 const matches=(search,values)=>normalize(values.join(' ')).includes(normalize(search).trim());
 const visibleFlights=()=>filteredFlights().filter(f=>!map.width||map.visible(f.lon,f.lat));
 
 function chooseFlight(id,center=false){
-  const flight=allFlights().find(f=>f.id===id)||state.favorites[id];
+  const flight=flightForDetail(id);
   if(!flight)return;
+  if(state.tracking?.last.id!==id)stopTracking(true);
   state.selected=id;
   state.selectedAirport=null;
   state.detail={kind:'flight',id};
@@ -50,6 +59,7 @@ function chooseFlight(id,center=false){
 function chooseAirport(id,center=false){
   const airport=airports.find(a=>a.id===id);
   if(!airport)return;
+  stopTracking(true);
   state.selectedAirport=id;
   state.selected=null;
   state.detail={kind:'airport',id};
@@ -63,6 +73,7 @@ function selectTab(tab){
   state.query='';
   $('search').value='';
   if(tab==='airports'){
+    stopTracking(true);
     state.selected=null;
   }else{
     state.selectedAirport=null;
@@ -143,10 +154,18 @@ function render(){
   $('detail').hidden=!state.detail;
   if(state.detail)renderDetail();
 
+  const tracking=state.tracking;
+  const active=tracking?.active;
+  const stale=active&&trackingStale(tracking);
+  $('tracking-map').hidden=!active;
+  $('tracking-map').classList.toggle('stale',!!stale);
+  if(active)$('tracking-label').textContent=(stale?'Posledná poloha · ':'Sledujem ')+tracking.last.callsign;
   map.selected=state.selected;
   map.selectedAirport=state.selectedAirport;
+  map.trackedFlight=active?tracking.last:null;
+  map.trackingStale=stale;
   map.flights=(state.query.trim()?filteredFlights().filter(f=>matches(state.query,[f.callsign,f.name,f.type,f.register,f.origin,f.destination])):filteredFlights());
-  map.history=state.history.get(state.selected)||[];
+  map.history=active?tracking.samples:state.history.get(state.selected)||[];
   map.layers.airports=$('show-airports').checked||state.tab==='airports';
   map.draw();
 
@@ -179,7 +198,8 @@ function renderDetail(){
   const {kind:type,id}=state.detail;
   const isAirport=type==='airport';
   const current=isAirport?airports.find(a=>a.id===id):allFlights().find(f=>f.id===id);
-  const item=current||state.favorites[id];
+  const session=state.tracking?.last.id===id?state.tracking:null;
+  const item=session?.active?session.last:current||session?.last||state.favorites[id];
   if(!item){
     setDetailMarkup('<div class="detail-top"><button class="back" data-action="back">'+icon('arrowLeft')+' Späť</button></div><div class="empty"><strong>Let už v oblasti nie je</strong>Vráť sa do zoznamu a vyber iný let.</div>');
     return;
@@ -195,11 +215,39 @@ function renderDetail(){
   }
   const route=item.origin&&item.destination?'<div class="route">'+escape(item.origin)+'<span class="dash"></span>'+icon('plane')+'<span class="dash"></span>'+escape(item.destination)+'</div>':'';
   const details=[metric('Výška',altitude(item.alt,item.ground)),metric('Rýchlosť',speed(item.speed)),metric('Smer',item.heading==null?'—':format(item.heading)+'°'),metric('Stav',item.ground?'Na zemi':'Vo vzduchu'),metric('Poloha',coordinates),metric('Typ lietadla',item.type||'—')];
+  const demo=id.startsWith('demo:');
+  if(!demo&&!session)details.push(metric('Posledná poloha',item.positionAt==null?'Neznámy čas':time(new Date(item.positionAt))+' UTC'));
   if(item.register)details.push(metric('Registrácia',item.register));
   if(item.rate!=null)details.push(metric('Stúpanie / klesanie',state.units==='metric'?format(item.rate*.3048)+' m/min':format(item.rate)+' ft/min'));
-  const note=id.startsWith('demo:')?'Ukážkový let a ilustračná trasa.':current?'Poloha z adsb.lol. Stopa vzniká počas sledovania.':'Posledné uložené údaje. Lietadlo momentálne nie je v načítanej oblasti.';
-  const html=toolbar+heading+route+'<div class="metric-grid">'+details.join('')+'</div><p class="detail-note">'+note+'</p>';
+  const note=demo?'Ukážkový let a ilustračná trasa.':current?'Poloha z adsb.lol. Stopa vzniká počas sledovania.':'Posledné uložené údaje. Lietadlo momentálne nie je v načítanej oblasti.';
+  const active=session?.active;
+  const follow=active||current?'<button type="button" class="primary follow-button'+(active?' following':'')+'" data-action="follow">'+icon(active?'x':'locate')+(active?'Zastaviť sledovanie':'Sledovať lietadlo')+'</button>':'';
+  const html=toolbar+heading+follow+route+(session?historyMarkup(session,demo):'')+'<div class="metric-grid">'+details.join('')+'</div><p class="detail-note">'+note+'</p>';
   setDetailMarkup(html);
+  if(session){
+    drawHistoryChart($('history-altitude'),session.samples,sample=>sample.alt,'#7257e9');
+    drawHistoryChart($('history-speed'),session.samples,sample=>sample.speed,'#078a73');
+  }
+}
+
+function historyMarkup(session,demo){
+  const {samples,active}=session;
+  const stale=active&&trackingStale(session);
+  const status=stale?'Posledná známa poloha':!active?'Sledovanie zastavené':demo?'Ukážkové sledovanie':'Sledovanie polohy zapnuté';
+  const chart=(key,label,formatValue)=>{
+    const values=samples.map(sample=>sample[key]).filter(Number.isFinite);
+    const latest=values.length?formatValue(values.at(-1)):'—';
+    const accessible=values.length?label+', rozsah '+formatValue(Math.min(...values))+' až '+formatValue(Math.max(...values)):label+', bez údajov';
+    return '<div class="history-chart"><div><strong>'+label+'</strong><small>'+escape(latest)+'</small></div><canvas id="history-'+(key==='alt'?'altitude':key)+'" role="img" aria-label="'+escape(accessible)+'"></canvas></div>';
+  };
+  const sampleTime=at=>time(new Date(at),!demo)+' UTC';
+  const end=samples.length>1?'<span>'+sampleTime(samples.at(-1).at)+'</span>':'';
+  const last=session.last.positionAt;
+  const timestamp=demo?'':'<span class="follow-time" title="Čas poslednej polohy">'+(last==null?'Neznámy čas':time(new Date(last))+' UTC')+'</span>';
+  return '<p class="follow-state'+(stale?' stale':!active?' inactive':'')+'"><i></i>'+status+timestamp+'</p>'+
+    '<section class="history-panel" aria-label="Priebeh sledovania"><div class="history-heading"><h4>Priebeh sledovania</h4><span>'+samples.length+' '+(samples.length===1?'bod':samples.length<5?'body':'bodov')+'</span></div>'+
+    chart('alt','Výška',altitude)+chart('speed','Rýchlosť',speed)+
+    '<div class="history-times"><span>'+sampleTime(samples[0].at)+'</span>'+end+'</div></section>';
 }
 
 function toast(message){
@@ -221,9 +269,70 @@ function recordPoint(flight){
   state.history.set(flight.id,[...track.slice(-39),{lon:flight.lon,lat:flight.lat}]);
 }
 
+function flightForDetail(id){
+  const session=state.tracking?.last.id===id?state.tracking:null;
+  return session?.active?session.last:allFlights().find(f=>f.id===id)||session?.last||state.favorites[id];
+}
+
+function trackingStale(session){
+  if(state.mode==='demo')return false;
+  return session.missing||!!state.error||!navigator.onLine||Date.now()-session.samples.at(-1).at>300000;
+}
+
+function addTrackingSample(session,flight,observedAt){
+  const at=flight.positionAt??observedAt;
+  if(at<=(session.samples.at(-1)?.at??0))return false;
+  session.last=flight;
+  session.samples.push({at,lon:flight.lon,lat:flight.lat,alt:flight.ground?0:flight.alt,speed:flight.speed});
+  if(session.samples.length>60)session.samples.shift();
+  return true;
+}
+
+function centerTracking(){
+  const {lon,lat}=state.tracking.last;
+  map.move(lon,lat,Math.max(map.view.zoom,2.4),false);
+}
+
+function stopTracking(discard=false){
+  clearInterval(demoTimer);
+  if(discard)state.tracking=null;
+  else if(state.tracking)state.tracking.active=false;
+}
+
+function startTracking(flight){
+  stopTracking(true);
+  const session={active:true,last:flight,samples:[],missing:false};
+  addTrackingSample(session,flight,state.mode==='demo'?Date.now():state.updatedAt??Date.now());
+  state.tracking=session;
+  state.selected=flight.id;
+  centerTracking();
+  render();
+  if(state.mode==='live'){
+    reload();
+    return;
+  }
+  let step=0;
+  demoTimer=setInterval(()=>{
+    if(document.hidden)return;
+    step++;
+    const previous=session.last;
+    const heading=previous.heading*Math.PI/180;
+    const distance=flight.ground?.004:.045;
+    addTrackingSample(session,{
+      ...previous,
+      lat:previous.lat+Math.cos(heading)*distance,
+      lon:previous.lon+Math.sin(heading)*distance/Math.cos(previous.lat*Math.PI/180),
+      alt:flight.ground?0:flight.alt+Math.round(Math.sin(step/3)*1300),
+      speed:flight.speed+Math.round(Math.sin(step/4)*Math.min(17,flight.speed))
+    },Date.now());
+    centerTracking();
+    render();
+  },2400);
+}
+
 async function reload(force=false){
   if(state.mode!=='live'||map.view.zoom<2.4||!navigator.onLine)return;
-  const {lat,lon}=map.view;
+  const {lat,lon}=state.tracking?.active?state.tracking.last:map.view;
   const key=Math.round(lat)+','+Math.round(lon);
   if(!force&&state.liveKey===key&&(state.updatedAt||state.loading))return;
   if(state.loading&&state.liveKey===key)return;
@@ -252,6 +361,12 @@ async function reload(force=false){
     }
     const selected=state.flights.find(f=>f.id===state.selected);
     if(selected)recordPoint(selected);
+    const session=state.tracking;
+    if(session?.active){
+      const tracked=state.flights.find(f=>f.id===session.last.id);
+      session.missing=!tracked;
+      if(tracked&&addTrackingSample(session,tracked,result.updatedAt))centerTracking();
+    }
   }catch(error){
     if(token===state.sequence){
       if(error.name==='AbortError')state.error='Čas na načítanie vypršal.';
@@ -270,8 +385,12 @@ async function reload(force=false){
   }
 }
 
-function viewChanged(){
+function viewChanged(cause){
   clearTimeout(moveTimer);
+  if(state.tracking?.active){
+    if(cause==='pan')stopTracking();
+    if(cause==='zoom')centerTracking();
+  }
   if(state.mode==='live'&&map.view.zoom<2.4){
     clearTimeout(liveTimer);
     state.sequence++;
@@ -288,6 +407,7 @@ function viewChanged(){
 }
 function setMode(mode){
   if(mode===state.mode)return;
+  stopTracking(true);
   state.mode=mode;
   state.sequence++;
   state.pending?.abort();
@@ -316,10 +436,12 @@ function togglePopover(id,button){
   $(button).setAttribute('aria-expanded',String(hidden));
 }
 function chooseRegion(region){
+  stopTracking();
   $('region').value=region;
   map.setRegion(region);
 }
 function sharedView(){
+  stopTracking(true);
   const params=new URLSearchParams(location.hash.slice(1));
   const id=params.get('flight'),airport=params.get('airport');
   if(params.has('lon')&&params.has('lat')&&params.has('zoom')){
@@ -358,13 +480,30 @@ $('list').addEventListener('click',event=>{
   const id=event.target.closest('[data-row]')?.dataset.row;
   if(id)id.startsWith('airport:')?chooseAirport(id,true):chooseFlight(id,true);
 });
+$('tracking-open').addEventListener('click',()=>{
+  if(state.tracking?.active)chooseFlight(state.tracking.last.id);
+});
+$('tracking-stop').addEventListener('click',()=>{
+  stopTracking();
+  render();
+  if(state.detail)$('detail').querySelector('[data-action="follow"]')?.focus();
+});
 $('detail').addEventListener('click',event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;
   if(!action||!state.detail)return;
   if(action==='back'){state.detail=null;render();return;}
   const {id,kind:type}=state.detail,isAirport=type==='airport';
-  const item=isAirport?airports.find(a=>a.id===id):allFlights().find(f=>f.id===id)||state.favorites[id];
+  const item=isAirport?airports.find(a=>a.id===id):flightForDetail(id);
   if(!item)return;
+  if(action==='follow'){
+    if(state.tracking?.active){
+      stopTracking();
+      render();
+    }else if(allFlights().some(f=>f.id===id)){
+      startTracking(item);
+    }
+    return;
+  }
   if(action==='center')map.move(item.lon,item.lat,Math.max(map.view.zoom,isAirport?8:3));
   if(action==='share')share(item,isAirport);
   if(action==='favorite'){

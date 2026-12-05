@@ -2,6 +2,10 @@
 
 Slovenská webová aplikácia na sledovanie letovej prevádzky nad Európou. Obsahuje interaktívnu mapu, vyhľadávanie, filtre, detaily lietadiel, letiská a obľúbené lety.
 
+## Sledovanie lietadla
+
+V detaile letu vyber **Sledovať lietadlo**. Mapa sa centruje na lietadlo a grafy výšky a rýchlosti pribúdajú s každou novou polohou. Pri výpadku signálu sa zobrazí posledná známa poloha. Živé údaje sa obnovujú približne každé tri minúty. Sledovanie sa dá vyskúšať aj v demo režime.
+
 ## Spustenie
 
 Potrebuješ Node.js 20 alebo novší a `curl`.

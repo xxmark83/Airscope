@@ -1,6 +1,6 @@
-const CACHE = 'aeroscope-shell-v1';
+const CACHE = 'aeroscope-shell-v2';
 const SHELL = [
-  '/', '/app.js', '/data.js', '/map.js', '/style.css', '/europe.json',
+  '/', '/app.js', '/data.js', '/map.js', '/history-chart.js', '/style.css', '/europe.json',
   '/font.woff2', '/font-ext.woff2', '/favicon.svg', '/manifest.webmanifest',
   '/icon-192.png', '/icon-512.png', '/icon-maskable.png'
 ];
@@ -9,7 +9,7 @@ const assets = new Set(SHELL);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(
     SHELL.map(path => new Request(path, { cache: 'reload' }))
-  )));
+  )).then(()=>self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
